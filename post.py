@@ -1,4 +1,8 @@
-"""queue.json 맨 앞 글 하나를 Threads에 올리고 posted.json으로 옮긴다."""
+"""queue.json으로 Threads 글을 생성·발행한다.
+
+python post.py generate  : 앞쪽 주제 N개의 본문을 Claude로 생성해 큐에 저장
+python post.py publish   : 맨 앞 글 하나를 발행 (본문이 없으면 그 자리에서 생성)
+"""
 import json
 import os
 import sys
@@ -13,6 +17,44 @@ API = "https://graph.threads.com/v1.0"
 ROOT = Path(__file__).parent
 QUEUE = ROOT / "queue.json"
 POSTED = ROOT / "posted.json"
+STYLE = ROOT / "style.md"
+MODEL = "claude-haiku-5-5"
+PER_DAY = int(os.environ.get("POSTS_PER_DAY", "5"))
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+def save(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def write_post(topic):
+    import anthropic  # Actions에서만 설치한다
+
+    r = anthropic.Anthropic().messages.create(
+        model=MODEL,
+        max_tokens=4000,
+        system=STYLE.read_text(encoding="utf-8"),
+        messages=[{"role": "user", "content": f"주제: {topic}"}],
+    )
+    if r.stop_reason != "end_turn":
+        raise RuntimeError(f"글 생성 실패 ({r.stop_reason}): {topic}")
+    text = "".join(b.text for b in r.content if b.type == "text").strip()
+    if not text or len(text) > 500:
+        raise RuntimeError(f"생성한 글 길이가 {len(text)}자다: {topic}")
+    return text
+
+
+def fill_texts(queue, limit, writer=write_post):
+    """앞쪽 limit개 중 본문이 없는 항목에 본문을 채운다. 채운 개수를 돌려준다."""
+    n = 0
+    for post in queue[:limit]:
+        if not post.get("text") and post.get("topic"):
+            post["text"] = writer(post["topic"])
+            n += 1
+    return n
 
 
 def call(method, path, **params):
@@ -36,7 +78,7 @@ def container_params(post, repo):
         raise ValueError(f"글이 500자를 넘는다: {text[:30]}…")
     media = post.get("video") or post.get("image")
     if media and not media.startswith("http"):
-        # 상대 경로는 공개 저장소의 raw URL로 바꾼다 (비공개면 Threads가 못 받는다)
+        # 상대 경로는 공개 저장소의 raw URL로 바꾼다
         media = f"https://raw.githubusercontent.com/{repo}/main/{media}"
     if post.get("video"):
         return {"media_type": "VIDEO", "video_url": media, "text": text}
@@ -59,24 +101,32 @@ def wait_ready(container_id, token):
     sys.exit("미디어 처리가 5분 안에 끝나지 않았다")
 
 
-def main():
+def generate():
+    queue = load(QUEUE)
+    n = fill_texts(queue, PER_DAY)
+    save(QUEUE, queue)
+    print(f"본문 {n}개를 생성했다.")
+
+
+def publish():
     token = os.environ["THREADS_TOKEN"]
     user = os.environ["THREADS_USER_ID"]
     repo = os.environ.get("GITHUB_REPOSITORY", "")
-    queue = json.loads(QUEUE.read_text(encoding="utf-8"))
+    queue = load(QUEUE)
     if not queue:
         print("queue.json이 비었다. 올릴 글이 없다.")
         return
+    fill_texts(queue, 1)  # 아침 생성 뒤에 추가한 주제
     post = queue[0]
     c = call("POST", f"{user}/threads", access_token=token, **container_params(post, repo))
     wait_ready(c["id"], token)
     p = call("POST", f"{user}/threads_publish", creation_id=c["id"], access_token=token)
-    posted = json.loads(POSTED.read_text(encoding="utf-8")) if POSTED.exists() else []
+    posted = load(POSTED)
     posted.append({**post, "id": p["id"], "posted_at": datetime.now(timezone.utc).isoformat()})
-    QUEUE.write_text(json.dumps(queue[1:], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    POSTED.write_text(json.dumps(posted, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    save(QUEUE, queue[1:])
+    save(POSTED, posted)
     print(f"게시 완료: {p['id']}")
 
 
 if __name__ == "__main__":
-    main()
+    {"generate": generate, "publish": publish}[sys.argv[1]]()

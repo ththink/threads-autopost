@@ -1,5 +1,5 @@
 [
-  {"text": "첫 번째 글. 글만 올린다."},
-  {"text": "두 번째 글. 이미지와 함께 올린다.", "image": "media/example.jpg"},
-  {"text": "세 번째 글. 영상과 함께 올린다.", "video": "https://example.com/clip.mp4"}
+  {"topic": "주제만 적으면 아침 7시에 본문을 생성한다"},
+  {"text": "본문을 직접 쓰면 생성 없이 그대로 발행한다."},
+  {"topic": "이미지와 함께 올릴 글", "image": "media/example.jpg"}
 ]
