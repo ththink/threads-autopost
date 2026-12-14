@@ -1,0 +1,38 @@
+name: post
+
+on:
+  schedule:
+    - cron: "0 0 * * *" # 매일 09:00 KST (GitHub 사정으로 몇 분~수십 분 늦을 수 있다)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: post
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python post.py
+        env:
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
+          THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
+      - name: 게시 기록 커밋
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add queue.json posted.json
+          git diff --cached --quiet || (git commit -m "게시 기록" && git push)
+      # 장기 토큰은 60일 뒤 만료된다. 매번 갱신해 secret에 다시 저장한다.
+      - name: 토큰 갱신
+        continue-on-error: true # 발급 24시간 안에는 갱신이 거부된다
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
+        run: |
+          new=$(curl -sf "https://graph.threads.com/refresh_access_token?grant_type=th_refresh_token&access_token=$THREADS_TOKEN" \
+            | python -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+          echo "::add-mask::$new"
+          gh secret set THREADS_TOKEN --body "$new"
