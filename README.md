@@ -28,7 +28,40 @@
 
 ## 문체 바꾸기
 
-`style.md`가 Claude에게 주는 지시문이다. 이 파일을 고치면 다음 생성부터 반영된다.
+`style.md`가 Claude에게 주는 기본 지시문이다. 이 파일을 고치면 다음 생성부터 반영된다.
+글에 `"goal"`을 적으면 `style/<goal>.md`(학습한 목적별 지침)를 함께 쓴다.
+
+| goal | 목적 | 판단 지표 |
+|---|---|---|
+| `share` | 공유형 | 리포스트·인용 |
+| `engage` | 상호작용형 | 답글 |
+| `like` | 공감형 | 좋아요 |
+| `reach` | 도달형 | 조회수 ÷ 팔로워 |
+
+## 반응 좋은 글 스크랩·학습
+
+1. 사용자가 반응 좋은 글을 직접 골라 텔레그램 봇으로 보낸다.
+   - 휴대폰: Threads 화면 캡처 → 공유 → 내 봇.
+   - PC: Chrome 확장(`extension/`) 버튼 → 보이는 화면을 봇으로 보낸다.
+2. 09·13·18시(KST)에 Actions가 캡처를 가져가 Claude로 분석한다(본문, 수치, 목적, 인기 요인).
+3. 원문·캡처는 비공개 Vault `01_raw/threads/`에 저장한다. 이 공개 저장소의 `scraps.json`에는 수치·요인 요약만 남긴다.
+4. 봇이 분석 결과를 답장한다.
+5. 분석이 40개를 넘을 때마다 `style/<goal>.md` 수정안 PR이 열린다. 사용자가 merge하면 반영된다.
+
+자동 수집(크롤링)은 하지 않는다. 텔레그램은 메시지를 24시간만 보관하므로 하루 3회 분석이 그 안에 가져간다.
+
+### 텔레그램 봇 만들기
+
+1. 텔레그램에서 @BotFather에게 `/newbot`을 보낸다. 받은 토큰이 `TELEGRAM_BOT_TOKEN`이다.
+2. 만든 봇에게 아무 메시지나 보낸다.
+3. 브라우저에서 `https://api.telegram.org/bot<토큰>/getUpdates`를 연다. `"chat":{"id":숫자}`가 `TELEGRAM_CHAT_ID`다.
+4. 확인한 메시지는 다음 분석 때 무시된다(사진이 아님).
+
+### Chrome 확장 설치
+
+1. `chrome://extensions` → 개발자 모드 켜기 → 압축해제된 확장 프로그램 로드 → `extension/` 폴더.
+2. 확장 옵션에 봇 토큰과 채팅 ID를 저장한다.
+3. Threads 게시글을 열고 확장 버튼을 누른다. 배지가 OK면 전송 성공이다.
 
 ## 즉시 발행
 
@@ -42,16 +75,19 @@ GitHub 앱에서 Actions → post → Run workflow를 누른다.
 3. 앱 역할에 본인 Threads 계정을 테스터로 추가한다. Threads 앱에서 초대를 수락한다.
 4. Graph API 탐색기에서 장기 토큰(60일)과 사용자 ID를 받는다.
 5. console.anthropic.com에서 API 키를 만든다.
-6. 저장소 Settings → Secrets → Actions에 아래 4개를 등록한다.
+6. 저장소 Settings → Secrets → Actions에 아래 6개를 등록한다.
 
 | 이름 | 값 |
 |---|---|
 | `ANTHROPIC_API_KEY` | Claude API 키 |
 | `THREADS_TOKEN` | Threads 장기 액세스 토큰 |
 | `THREADS_USER_ID` | Threads 사용자 ID (숫자) |
-| `GH_PAT` | 이 저장소 Secrets 쓰기 권한의 fine-grained 토큰 (토큰 자동 갱신용) |
+| `GH_PAT` | fine-grained 토큰. 이 저장소: Secrets 쓰기(토큰 갱신). `MyVinylRoom_Vault`: Contents 쓰기(원문 저장) |
+| `TELEGRAM_BOT_TOKEN` | 텔레그램 봇 토큰 |
+| `TELEGRAM_CHAT_ID` | 내 텔레그램 채팅 ID (이 채팅의 사진만 분석한다) |
 
-7. Actions → post → Run workflow에 주제를 넣어 한 번 실행해 본다.
+7. Settings → Actions → General → Workflow permissions에서 "Allow GitHub Actions to create and approve pull requests"를 켠다(스타일 PR용).
+8. Actions → post → Run workflow에 주제를 넣어 한 번 실행해 본다.
 
 ## 개수·시각 바꾸기
 
@@ -61,5 +97,5 @@ GitHub 앱에서 Actions → post → Run workflow를 누른다.
 ## 테스트
 
 ```
-python -m unittest test_post
+python -m unittest test_post test_scrap
 ```

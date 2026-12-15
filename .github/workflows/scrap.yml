@@ -1,0 +1,48 @@
+name: scrap
+
+on:
+  schedule:
+    - cron: "0 0,4,9 * * *" # 09·13·18시 KST (텔레그램은 받은 메시지를 24시간만 보관한다)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: scrap
+
+jobs:
+  scrap:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      VAULT_REPO: ${{ github.repository_owner }}/MyVinylRoom_Vault
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install anthropic
+      - run: python scrap.py collect
+      - run: python scrap.py style
+      - name: 요약 기록 커밋
+        if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add scraps.json scrap_state.json
+          git diff --cached --quiet && exit 0
+          git commit -m "스크랩 요약 기록"
+          git pull --rebase && git push
+      - name: 스타일 수정안 PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -z "$(git status --porcelain style/)" ] && exit 0
+          branch="style-$(date +%Y%m%d-%H%M)"
+          git checkout -b "$branch"
+          git add style/
+          git commit -m "스타일 지침 갱신 제안"
+          git push -u origin "$branch"
+          gh pr create --title "스타일 지침 갱신 제안 ($(jq length scraps.json)개 분석 기준)" \
+            --body "반응 좋은 게시글 분석으로 목적별 style/*.md를 갱신한다. 승인(merge)하면 다음 07시 생성부터 반영된다."

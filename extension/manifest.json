@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Threads 스크랩",
+  "version": "1.0",
+  "description": "버튼을 누르면 지금 보이는 화면을 내 텔레그램 봇으로 보낸다.",
+  "action": { "default_title": "이 게시글 스크랩" },
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["https://api.telegram.org/*"]
+}

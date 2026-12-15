@@ -18,6 +18,7 @@ ROOT = Path(__file__).parent
 QUEUE = ROOT / "queue.json"
 POSTED = ROOT / "posted.json"
 STYLE = ROOT / "style.md"
+STYLE_DIR = ROOT / "style"  # 목적별 지침 (scrap.py가 학습해 PR로 제안)
 MODEL = "claude-haiku-5-5"
 PER_DAY = int(os.environ.get("POSTS_PER_DAY", "5"))
 
@@ -30,13 +31,21 @@ def save(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def write_post(topic):
+def system_prompt(goal):
+    base = STYLE.read_text(encoding="utf-8")
+    learned = STYLE_DIR / f"{goal}.md"
+    if goal and learned.exists():
+        base += "\n\n반응 데이터에서 배운 지침:\n" + learned.read_text(encoding="utf-8")
+    return base
+
+
+def write_post(topic, goal=None):
     import anthropic  # Actions에서만 설치한다
 
     r = anthropic.Anthropic().messages.create(
         model=MODEL,
         max_tokens=4000,
-        system=STYLE.read_text(encoding="utf-8"),
+        system=system_prompt(goal),
         messages=[{"role": "user", "content": f"주제: {topic}"}],
     )
     if r.stop_reason != "end_turn":
@@ -52,7 +61,7 @@ def fill_texts(queue, limit, writer=write_post):
     n = 0
     for post in queue[:limit]:
         if not post.get("text") and post.get("topic"):
-            post["text"] = writer(post["topic"])
+            post["text"] = writer(post["topic"], post.get("goal"))
             n += 1
     return n
 

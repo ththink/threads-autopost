@@ -24,13 +24,13 @@ class ContainerParams(unittest.TestCase):
 class FillTexts(unittest.TestCase):
     def test_fills_only_topics_without_text_within_limit(self):
         q = [{"topic": "a"}, {"text": "직접"}, {"topic": "b"}, {"topic": "c"}]
-        n = fill_texts(q, 3, writer=lambda t: f"글:{t}")
+        n = fill_texts(q, 3, writer=lambda t, g: f"글:{t}")
         self.assertEqual(n, 2)
         self.assertEqual([p.get("text") for p in q], ["글:a", "직접", "글:b", None])
 
     def test_keeps_edited_text(self):
         q = [{"topic": "a", "text": "사용자가 고친 글"}]
-        fill_texts(q, 5, writer=lambda t: "덮어쓰면 안 됨")
+        fill_texts(q, 5, writer=lambda t, g: "덮어쓰면 안 됨")
         self.assertEqual(q[0]["text"], "사용자가 고친 글")
 
 
