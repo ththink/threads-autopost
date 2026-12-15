@@ -13,11 +13,12 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from llm import ask
+
 ROOT = Path(__file__).parent
 SCRAPS = ROOT / "scraps.json"
 STATE = ROOT / "scrap_state.json"
 STYLE_DIR = ROOT / "style"
-MODEL = "claude-haiku-5-5"
 BATCH = 40
 KST = timezone(timedelta(hours=9))
 
@@ -96,21 +97,8 @@ def media_type(data):
 
 
 def analyze(img):
-    import anthropic  # Actions에서만 설치한다
-
-    r = anthropic.Anthropic().messages.create(
-        model=MODEL,
-        max_tokens=4000,
-        output_config={"format": {"type": "json_schema", "schema": SCHEMA}},
-        messages=[{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": media_type(img),
-                                         "data": base64.standard_b64encode(img).decode()}},
-            {"type": "text", "text": ANALYZE},
-        ]}],
-    )
-    if r.stop_reason != "end_turn":
-        raise RuntimeError(f"분석 실패 ({r.stop_reason})")
-    return json.loads(next(b.text for b in r.content if b.type == "text"))
+    ext = ".png" if media_type(img) == "image/png" else ".jpg"
+    return ask(ANALYZE, schema=SCHEMA, image=img, suffix=ext)
 
 
 def vault_put(path, content: bytes, message):
@@ -208,9 +196,6 @@ def style():
     if edge is None:
         print("스타일 갱신 조건(40개 단위)에 아직 못 미친다.")
         return
-    import anthropic
-
-    client = anthropic.Anthropic()
     STYLE_DIR.mkdir(exist_ok=True)
     for goal, desc in GOALS.items():
         rows = [s for s in scraps if s["goal"] == goal]
@@ -218,10 +203,7 @@ def style():
             continue
         path = STYLE_DIR / f"{goal}.md"
         current = path.read_text(encoding="utf-8") if path.exists() else "(아직 없음)"
-        r = client.messages.create(
-            model=MODEL,
-            max_tokens=4000,
-            messages=[{"role": "user", "content": f"""Threads 글쓰기 지침을 갱신한다.
+        text = ask(f"""Threads 글쓰기 지침을 갱신한다.
 목적: {desc}
 현재 지침:
 {current}
@@ -232,11 +214,7 @@ def style():
 1. 여러 글에서 반복되는 요인만 지침으로 만든다. 한두 번 나온 요인은 넣지 않는다.
 2. 번호 목록 10개 이하, 각 항목 한 문장.
 3. 현재 지침에서 데이터와 맞지 않는 항목은 지운다.
-4. 지침 본문만 출력한다."""}],
-        )
-        if r.stop_reason != "end_turn":
-            raise RuntimeError(f"스타일 생성 실패 ({r.stop_reason})")
-        text = "".join(b.text for b in r.content if b.type == "text").strip()
+4. 지침 본문만 출력한다.""")
         path.write_text(f"# {desc}\n\n분석 {len(rows)}개 기준 ({datetime.now(KST):%Y-%m-%d})\n\n{text}\n",
                         encoding="utf-8")
     state["styled"] = edge

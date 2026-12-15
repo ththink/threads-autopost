@@ -74,14 +74,14 @@ GitHub 앱에서 Actions → post → Run workflow를 누른다.
 2. 권한 `threads_basic`, `threads_content_publish`를 추가한다.
 3. 앱 역할에 본인 Threads 계정을 테스터로 추가한다. Threads 앱에서 초대를 수락한다.
 4. 앱 대시보드의 Threads 사용 사례 설정에서 액세스 토큰을 생성한다.
-5. console.anthropic.com에서 API 키를 만든다.
+5. 터미널에서 `claude setup-token`을 실행한다. 나온 토큰(1년 유효)이 `CLAUDE_CODE_OAUTH_TOKEN`이다. Claude 구독(Pro·Max)으로 생성·분석하므로 API 결제가 없다.
 6. 아래 6개를 Secrets에 등록한다. `python setup.py`를 실행하면 값을 가린 채 입력받아 등록한다.
    - Threads 토큰은 단기 토큰이면 앱 시크릿으로 장기 토큰(60일)으로 바꾼다. 사용자 ID는 자동으로 찾는다.
    - 텔레그램 채팅 ID는 봇 토큰으로 자동으로 찾는다.
 
 | 이름 | 값 |
 |---|---|
-| `ANTHROPIC_API_KEY` | Claude API 키 |
+| `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token` 토큰. 구독 사용 한도를 함께 쓴다 |
 | `THREADS_TOKEN` | Threads 장기 액세스 토큰 |
 | `THREADS_USER_ID` | Threads 사용자 ID (숫자) |
 | `GH_PAT` | fine-grained 토큰. 이 저장소: Secrets 쓰기(토큰 갱신). `MyVinylRoom_Vault`: Contents 쓰기(원문 저장) |

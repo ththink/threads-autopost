@@ -19,12 +19,12 @@ jobs:
   post:
     runs-on: ubuntu-latest
     env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
       THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
     steps:
       - uses: actions/checkout@v4
-      - run: pip install anthropic
+      - run: npm install -g @anthropic-ai/claude-code
       - name: 즉시 발행 주제 추가
         if: inputs.topic != ''
         env:

@@ -13,13 +13,14 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from llm import ask
+
 API = "https://graph.threads.com/v1.0"
 ROOT = Path(__file__).parent
 QUEUE = ROOT / "queue.json"
 POSTED = ROOT / "posted.json"
 STYLE = ROOT / "style.md"
 STYLE_DIR = ROOT / "style"  # 목적별 지침 (scrap.py가 학습해 PR로 제안)
-MODEL = "claude-haiku-5-5"
 PER_DAY = int(os.environ.get("POSTS_PER_DAY", "5"))
 
 
@@ -40,17 +41,7 @@ def system_prompt(goal):
 
 
 def write_post(topic, goal=None):
-    import anthropic  # Actions에서만 설치한다
-
-    r = anthropic.Anthropic().messages.create(
-        model=MODEL,
-        max_tokens=4000,
-        system=system_prompt(goal),
-        messages=[{"role": "user", "content": f"주제: {topic}"}],
-    )
-    if r.stop_reason != "end_turn":
-        raise RuntimeError(f"글 생성 실패 ({r.stop_reason}): {topic}")
-    text = "".join(b.text for b in r.content if b.type == "text").strip()
+    text = ask(f"주제: {topic}", system=system_prompt(goal))
     if not text or len(text) > 500:
         raise RuntimeError(f"생성한 글 길이가 {len(text)}자다: {topic}")
     return text

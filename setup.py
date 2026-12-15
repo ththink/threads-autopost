@@ -79,7 +79,7 @@ def plain(name, prompt):
 if __name__ == "__main__":
     threads()
     telegram()
-    plain("ANTHROPIC_API_KEY", "Claude API 키: ")
+    plain("CLAUDE_CODE_OAUTH_TOKEN", "Claude 구독 토큰 (claude setup-token 출력): ")
     plain("GH_PAT", "GitHub fine-grained 토큰 (GH_PAT): ")
     print("끝. 등록된 목록:")
     subprocess.run(["gh", "secret", "list", "-R", REPO])
