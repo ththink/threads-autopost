@@ -5,6 +5,7 @@
 import json
 import subprocess
 import urllib.parse
+import urllib.error
 import urllib.request
 from getpass import getpass
 
@@ -13,8 +14,12 @@ THREADS = "https://graph.threads.com"
 
 
 def get(url, **params):
-    with urllib.request.urlopen(f"{url}?{urllib.parse.urlencode(params)}") as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(f"{url}?{urllib.parse.urlencode(params)}") as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        # 오류 본문에는 토큰이 없고 원인 메시지가 있다.
+        raise SystemExit(f"  요청 실패 {e.code}: {e.read().decode(errors='replace')}")
 
 
 def put_secret(name, value):
@@ -36,6 +41,8 @@ def threads():
     token = getpass("Threads 액세스 토큰 (앱 대시보드에서 생성): ").strip()
     if not token:
         return
+    # 붙여넣기가 잘렸는지 보려고 길이만 출력한다(보통 100자 이상).
+    print(f"  입력 길이 {len(token)}자")
     secret = getpass("Threads 앱 시크릿 (단기 토큰 교환용, 없으면 Enter): ").strip()
     if secret:
         token = long_lived(token, secret)
